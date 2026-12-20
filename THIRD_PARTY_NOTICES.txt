@@ -1,7 +1,7 @@
-CollisionSoundPoolFix - Third-Party Notices
+SoundPoolLimitFix - Third-Party Notices
 ================================================
 
-CollisionSoundPoolFix is licensed as described in LICENSE and EXCEPTIONS.md. It includes the
+SoundPoolLimitFix is licensed as described in LICENSE and EXCEPTIONS.md. It includes the
 third-party software listed below, each under its own license.
 
 - CommonLibSSE-NG (https://github.com/alandtse/CommonLibSSE-NG): GPL-3.0-or-later with the Modding Exception and

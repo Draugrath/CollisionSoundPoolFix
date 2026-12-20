@@ -11,7 +11,7 @@ public:
 		return instance;
 	}
 
-	static constexpr const char* kPath = "Data/SKSE/Plugins/CollisionSoundPoolFix.ini";
+	static constexpr const char* kPath = "Data/SKSE/Plugins/SoundPoolLimitFix.ini";
 
 	void Load()
 	{
@@ -26,12 +26,21 @@ public:
 			const auto value = Trim(line.substr(equals + 1));
 			if (key == "iSlots") {
 				slots = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 6, 64));
+			} else if (key == "iFootstepSlots") {
+				footstepSlots = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 8, 64));
+			} else if (key == "iFadeOutMs") {
+				fadeMs = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 0, 200));
+			} else if (key == "bVolumeCompensation") {
+				compensate = std::atoi(value.c_str()) != 0;
 			}
 		}
-		logger::info("Settings: {} collision sound slots", slots);
+		logger::info("Settings: {} collision sound slots, {} footstep sound slots, {} ms fade out, volume compensation {}", slots, footstepSlots, fadeMs, compensate ? "on" : "off");
 	}
 
 	std::uint32_t slots{ 24 };
+	std::uint32_t footstepSlots{ 24 };
+	std::uint32_t fadeMs{ 30 };
+	bool          compensate{ true };
 
 private:
 	static std::string Trim(const std::string& a_text)

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(CollisionSoundPoolFix VERSION 1.0.0 LANGUAGES CXX)
+project(SoundPoolLimitFix VERSION 1.1.0 LANGUAGES CXX)
 
 set(PLUGIN_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 if(PLUGIN_VERSION_PATCH STREQUAL "")
@@ -8,7 +8,7 @@ endif()
 
 set(PLUGIN_AUTHOR "Draugrath")
 set(PLUGIN_COPYRIGHT "Copyright © 2026 ${PLUGIN_AUTHOR}.")
-set(PLUGIN_DESCRIPTION "Collision Sound Pool Fix for Skyrim SE, AE and VR: more collision sounds can play at once.")
+set(PLUGIN_DESCRIPTION "Sound Pool Limit Fix for Skyrim SE, AE and VR: more collision and footstep sounds can play at once.")
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -75,10 +75,10 @@ function(declare_dependency name folder repository tag)
     set(source_dir "${LIB_DIR}/${folder}")
     set(binary_dir "${CMAKE_BINARY_DIR}/${folder}")
     if(EXISTS "${source_dir}/CMakeLists.txt")
-        message(STATUS "CollisionSoundPoolFix: using local ${name} from ${source_dir}")
+        message(STATUS "SoundPoolLimitFix: using local ${name} from ${source_dir}")
         FetchContent_Declare(${name} SOURCE_DIR "${source_dir}" BINARY_DIR "${binary_dir}" ${ARGN})
     else()
-        message(STATUS "CollisionSoundPoolFix: downloading ${name} ${tag}")
+        message(STATUS "SoundPoolLimitFix: downloading ${name} ${tag}")
         FetchContent_Declare(${name}
             GIT_REPOSITORY "${repository}" GIT_TAG "${tag}" GIT_SHALLOW TRUE GIT_PROGRESS TRUE
             SOURCE_DIR "${source_dir}" BINARY_DIR "${binary_dir}" ${ARGN})
@@ -107,7 +107,7 @@ set(SOURCES
     "${CMAKE_SOURCE_DIR}/include/PCH.h")
 
 add_commonlibsse_plugin(${PROJECT_NAME}
-    NAME "CollisionSoundPoolFix"
+    NAME "SoundPoolLimitFix"
     AUTHOR "${PLUGIN_AUTHOR}"
     VERSION ${PROJECT_VERSION}
     USE_ADDRESS_LIBRARY
@@ -120,12 +120,12 @@ target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/
 target_precompile_headers(${PROJECT_NAME} PRIVATE include/PCH.h)
 target_link_libraries(${PROJECT_NAME} PRIVATE spdlog::spdlog fmt::fmt)
 
-set(CSP_DIST_PLUGIN_DIR "${CMAKE_SOURCE_DIR}/dist/CollisionSoundPoolFix/SKSE/Plugins")
+set(SPLF_DIST_PLUGIN_DIR "${CMAKE_SOURCE_DIR}/dist/SoundPoolLimitFix/SKSE/Plugins")
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${CSP_DIST_PLUGIN_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${PROJECT_NAME}>" "${CSP_DIST_PLUGIN_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/packed/SKSE/Plugins/CollisionSoundPoolFix.ini" "${CSP_DIST_PLUGIN_DIR}/CollisionSoundPoolFix.ini"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/LICENSE" "${CSP_DIST_PLUGIN_DIR}/CollisionSoundPoolFix-LICENSE.txt"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/EXCEPTIONS.md" "${CSP_DIST_PLUGIN_DIR}/CollisionSoundPoolFix-EXCEPTIONS.txt"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.txt" "${CSP_DIST_PLUGIN_DIR}/CollisionSoundPoolFix-THIRD_PARTY_NOTICES.txt"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SPLF_DIST_PLUGIN_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${PROJECT_NAME}>" "${SPLF_DIST_PLUGIN_DIR}/$<TARGET_FILE_NAME:${PROJECT_NAME}>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/packed/SKSE/Plugins/SoundPoolLimitFix.ini" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix.ini"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/LICENSE" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix-LICENSE.txt"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/EXCEPTIONS.md" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix-EXCEPTIONS.txt"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.txt" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix-THIRD_PARTY_NOTICES.txt"
     VERBATIM)

@@ -1,6 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
-rem CollisionSoundPoolFix release build and package script.
+rem SoundPoolLimitFix release build and package script.
 
 cd /d "%~dp0"
 
@@ -8,11 +8,11 @@ set "BUILD_DIR=build"
 set "CONFIG=Release"
 set "EXPECTED_GENERATOR=Visual Studio 17 2022"
 
-set "PACKAGE_DIR=dist\CollisionSoundPoolFix"
+set "PACKAGE_DIR=dist\SoundPoolLimitFix"
 set "PACKAGE_FILE="
 
 if /I "%~1"=="clean" (
-    echo [CSP] Cleaning %BUILD_DIR% ...
+    echo [SPLF] Cleaning %BUILD_DIR% ...
     if exist "%BUILD_DIR%" rmdir /s /q "%BUILD_DIR%"
     shift
 )
@@ -67,7 +67,7 @@ if not defined CMAKE_EXE (
 )
 
 rem Read the quoted CMake path through a temporary file to avoid FOR /F parsing issues.
-set "CMAKE_VERSION_FILE=%TEMP%\CSP-cmake-version-!RANDOM!-!RANDOM!.txt"
+set "CMAKE_VERSION_FILE=%TEMP%\SPLF-cmake-version-!RANDOM!-!RANDOM!.txt"
 "!CMAKE_EXE!" --version > "!CMAKE_VERSION_FILE!" 2>nul
 if errorlevel 1 (
     if exist "!CMAKE_VERSION_FILE!" del /q "!CMAKE_VERSION_FILE!" >nul 2>nul
@@ -101,8 +101,8 @@ if defined CMAKE_TOO_OLD (
     exit /b 1
 )
 
-echo [CSP] CMake = !CMAKE_EXE!
-echo [CSP] CMake version = !CMAKE_VERSION!
+echo [SPLF] CMake = !CMAKE_EXE!
+echo [SPLF] CMake version = !CMAKE_VERSION!
 
 where git >nul 2>nul
 if errorlevel 1 (
@@ -157,9 +157,9 @@ if not exist "!TOOLCHAIN!" (
 )
 
 set "TOOLCHAIN_CMAKE=!TOOLCHAIN:\=/!"
-echo [CSP] Visual Studio = !VS_INSTALL!
-echo [CSP] VCPKG_ROOT = !VCPKG_ROOT!
-echo [CSP] VCPKG_VISUAL_STUDIO_PATH = !VCPKG_VISUAL_STUDIO_PATH!
+echo [SPLF] Visual Studio = !VS_INSTALL!
+echo [SPLF] VCPKG_ROOT = !VCPKG_ROOT!
+echo [SPLF] VCPKG_VISUAL_STUDIO_PATH = !VCPKG_VISUAL_STUDIO_PATH!
 
 rem Recreate the build tree when generator, configuration, or toolchain changes.
 if exist "%BUILD_DIR%\CMakeCache.txt" (
@@ -177,26 +177,26 @@ if exist "%BUILD_DIR%\CMakeCache.txt" (
     if defined CACHED_TOOLCHAIN if /I not "!CACHED_TOOLCHAIN!"=="!TOOLCHAIN_CMAKE!" set "RECREATE_BUILD=1"
 
     if defined RECREATE_BUILD (
-        echo [CSP] The cache does not match the current Release preset.
-        echo [CSP] Cached generator: !CACHED_GENERATOR!
-        echo [CSP] Cached configurations: !CACHED_CONFIGS!
-        echo [CSP] Cached toolchain: !CACHED_TOOLCHAIN!
-        echo [CSP] Required toolchain: !TOOLCHAIN_CMAKE!
-        echo [CSP] Recreating %BUILD_DIR%...
+        echo [SPLF] The cache does not match the current Release preset.
+        echo [SPLF] Cached generator: !CACHED_GENERATOR!
+        echo [SPLF] Cached configurations: !CACHED_CONFIGS!
+        echo [SPLF] Cached toolchain: !CACHED_TOOLCHAIN!
+        echo [SPLF] Required toolchain: !TOOLCHAIN_CMAKE!
+        echo [SPLF] Recreating %BUILD_DIR%...
         rmdir /s /q "%BUILD_DIR%"
     )
 )
 
 rem Remove the legacy build\extern layout.
 if exist "%BUILD_DIR%\extern" (
-    echo [CSP] Legacy %BUILD_DIR%\extern layout detected.
-    echo [CSP] Recreating %BUILD_DIR% with dependencies at the build root ...
+    echo [SPLF] Legacy %BUILD_DIR%\extern layout detected.
+    echo [SPLF] Recreating %BUILD_DIR% with dependencies at the build root ...
     rmdir /s /q "%BUILD_DIR%"
 )
 
 rem Always configure; CMake remains incremental when nothing changed.
 echo.
-echo [CSP] ===== CMAKE CONFIGURE =====
+echo [SPLF] ===== CMAKE CONFIGURE =====
 "!CMAKE_EXE!" --preset release
 if errorlevel 1 (
     echo.
@@ -211,11 +211,11 @@ if not defined PROJECT_VERSION (
     echo [ERROR] Unable to read CMAKE_PROJECT_VERSION from %BUILD_DIR%\CMakeCache.txt.
     exit /b 1
 )
-set "PACKAGE_FILE=dist\CollisionSoundPoolFix-!PROJECT_VERSION!.zip"
-echo [CSP] Project version = !PROJECT_VERSION!
+set "PACKAGE_FILE=dist\SoundPoolLimitFix-!PROJECT_VERSION!.zip"
+echo [SPLF] Project version = !PROJECT_VERSION!
 
 echo.
-echo [CSP] ===== BUILD %CONFIG%  =====
+echo [SPLF] ===== BUILD %CONFIG%  =====
 "!CMAKE_EXE!" --build --preset release --parallel
 if errorlevel 1 (
     echo.
@@ -223,33 +223,33 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set "DLL=%BUILD_DIR%\Release\CollisionSoundPoolFix.dll"
+set "DLL=%BUILD_DIR%\Release\SoundPoolLimitFix.dll"
 if not exist "!DLL!" set "DLL="
 if not defined DLL (
-    echo [ERROR] Build completed but CollisionSoundPoolFix.dll was not found.
+    echo [ERROR] Build completed but SoundPoolLimitFix.dll was not found.
     exit /b 1
 )
 
-echo [CSP] DLL: !DLL!
+echo [SPLF] DLL: !DLL!
 
-if not exist "!PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix.dll" (
+if not exist "!PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix.dll" (
     echo [ERROR] Package staging DLL not found:
-    echo          !PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix.dll
+    echo          !PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix.dll
     exit /b 1
 )
-if not exist "!PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix.ini" (
+if not exist "!PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix.ini" (
     echo [ERROR] Package staging INI not found:
-    echo          !PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix.ini
+    echo          !PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix.ini
     exit /b 1
 )
-if not exist "!PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix-LICENSE.txt" (
+if not exist "!PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix-LICENSE.txt" (
     echo [ERROR] Package staging license not found:
-    echo          !PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix-LICENSE.txt
+    echo          !PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix-LICENSE.txt
     exit /b 1
 )
-if not exist "!PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix-EXCEPTIONS.txt" (
+if not exist "!PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix-EXCEPTIONS.txt" (
     echo [ERROR] Package staging license exceptions not found:
-    echo          !PACKAGE_DIR!\SKSE\Plugins\CollisionSoundPoolFix-EXCEPTIONS.txt
+    echo          !PACKAGE_DIR!\SKSE\Plugins\SoundPoolLimitFix-EXCEPTIONS.txt
     exit /b 1
 )
 
@@ -261,7 +261,7 @@ if errorlevel 1 (
 
 if exist "!PACKAGE_FILE!" del /q "!PACKAGE_FILE!"
 echo.
-echo [CSP] ===== CREATE PACKAGE =====
+echo [SPLF] ===== CREATE PACKAGE =====
 rem Built entry by entry: Compress-Archive in Windows PowerShell 5.1 writes backslash separators.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem; $root = (Resolve-Path -LiteralPath '!PACKAGE_DIR!').Path; $out = Join-Path (Get-Location).Path '!PACKAGE_FILE!'; $zip = [System.IO.Compression.ZipFile]::Open($out, 'Create'); try { Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object { $name = $_.FullName.Substring($root.Length).TrimStart('\').Replace('\', '/'); [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $name, 'Optimal') } } finally { $zip.Dispose() }"
@@ -276,9 +276,9 @@ if not exist "!PACKAGE_FILE!" (
     exit /b 1
 )
 
-echo [CSP] Package: !PACKAGE_FILE!
+echo [SPLF] Package: !PACKAGE_FILE!
 
 echo.
-echo [CSP] DONE.
+echo [SPLF] DONE.
 pause
 endlocal

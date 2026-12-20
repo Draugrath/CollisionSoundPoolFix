@@ -4,7 +4,7 @@
   "configurePresets": [
     {
       "name": "release",
-      "displayName": "CollisionSoundPoolFix - Release",
+      "displayName": "SoundPoolLimitFix - Release",
       "generator": "Visual Studio 17 2022",
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build",
