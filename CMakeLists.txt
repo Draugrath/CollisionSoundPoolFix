@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(SoundPoolLimitFix VERSION 1.1.0 LANGUAGES CXX)
+project(SoundPoolLimitFix VERSION 1.2.0 LANGUAGES CXX)
 
 set(PLUGIN_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
 if(PLUGIN_VERSION_PATCH STREQUAL "")
@@ -104,6 +104,9 @@ set(SOURCES
     "${CMAKE_SOURCE_DIR}/src/Settings.h"
     "${CMAKE_SOURCE_DIR}/src/Pool.cpp"
     "${CMAKE_SOURCE_DIR}/src/Pool.h"
+    "${CMAKE_SOURCE_DIR}/src/Menu.cpp"
+    "${CMAKE_SOURCE_DIR}/src/Menu.h"
+    "${CMAKE_SOURCE_DIR}/include/SKSEMenuFramework.h"
     "${CMAKE_SOURCE_DIR}/include/PCH.h")
 
 add_commonlibsse_plugin(${PROJECT_NAME}

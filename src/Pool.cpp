@@ -30,37 +30,26 @@ namespace Pool
 			return found;
 		}
 
-		struct Replace
-		{
-			static bool thunk(RE::BSSoundHandle* a_handle)
-			{
-				const auto ms = Settings::GetSingleton().fadeMs;
-				if (ms == 0) {
-					return func(a_handle);
-				}
-				return a_handle->FadeOutAndRelease(static_cast<std::uint16_t>(ms));
-			}
-			static inline REL::Relocation<decltype(thunk)> func;
-		};
-
 		RE::BSTArray<Entry>* g_collision{ nullptr };
 		RE::BSTArray<Entry>* g_footsteps{ nullptr };
 
-		void Balance(RE::BSTArray<Entry>& a_pool, RE::BSSoundHandle* a_self, std::uint32_t a_game)
+		struct Stats
 		{
-			std::uint32_t busy = 1;
-			for (auto& entry : a_pool) {
-				if (&entry.sound != a_self && entry.sound.IsPlaying()) {
-					++busy;
-				}
-			}
-			const float volume = busy > a_game ? std::sqrt(static_cast<float>(a_game) / static_cast<float>(busy)) : 1.0f;
-			for (auto& entry : a_pool) {
-				if (&entry.sound != a_self && entry.sound.IsPlaying()) {
-					entry.sound.SetVolume(volume);
-				}
-			}
-			a_self->SetVolume(volume);
+			std::atomic<std::uint64_t>                freeSlot{ 0 };
+			std::atomic<std::uint64_t>                cut{ 0 };
+			std::atomic<std::uint64_t>                dropped{ 0 };
+			std::atomic<std::uint64_t>                droppedTick{ 0 };
+			std::array<std::atomic<std::uint64_t>, 64> cutTick{};
+		};
+
+		Stats g_stats[2];
+
+		thread_local bool g_started{ false };
+		thread_local bool g_cut{ false };
+
+		RE::BSTArray<Entry>* PoolOf(Kind a_kind)
+		{
+			return a_kind == Kind::kCollision ? g_collision : g_footsteps;
 		}
 
 		bool InPool(const RE::BSTArray<Entry>* a_pool, const RE::BSSoundHandle* a_handle)
@@ -72,10 +61,53 @@ namespace Pool
 			return at >= a_pool->data() && at < a_pool->data() + a_pool->size();
 		}
 
+		struct Replace
+		{
+			static bool thunk(RE::BSSoundHandle* a_handle)
+			{
+				for (const auto kind : { Kind::kCollision, Kind::kFootstep }) {
+					const auto* pool = PoolOf(kind);
+					if (InPool(pool, a_handle) && a_handle->IsValid()) {
+						const auto slot = static_cast<std::size_t>(reinterpret_cast<const Entry*>(a_handle) - pool->data());
+						auto&      stats = g_stats[static_cast<int>(kind)];
+						stats.cut.fetch_add(1, std::memory_order_relaxed);
+						g_cut = true;
+						if (slot < stats.cutTick.size()) {
+							stats.cutTick[slot].store(GetTickCount64(), std::memory_order_relaxed);
+						}
+					}
+				}
+				const auto ms = Settings::GetSingleton().fadeMs.load();
+				if (ms == 0) {
+					return func(a_handle);
+				}
+				return a_handle->FadeOutAndRelease(static_cast<std::uint16_t>(ms));
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		void Balance(RE::BSTArray<Entry>& a_pool, RE::BSSoundHandle* a_self, std::uint32_t a_game)
+		{
+			std::uint32_t busy = 1;
+			for (auto& entry : a_pool) {
+				if (&entry.sound != a_self && entry.sound.IsValid()) {
+					++busy;
+				}
+			}
+			const float volume = busy > a_game ? std::sqrt(static_cast<float>(a_game) / static_cast<float>(busy)) : 1.0f;
+			for (auto& entry : a_pool) {
+				if (&entry.sound != a_self && entry.sound.IsValid()) {
+					entry.sound.SetVolume(volume);
+				}
+			}
+			a_self->SetVolume(volume);
+		}
+
 		struct Start
 		{
 			static bool thunk(RE::BSSoundHandle* a_handle)
 			{
+				g_started = true;
 				if (Settings::GetSingleton().compensate) {
 					if (InPool(g_collision, a_handle)) {
 						Balance(*g_collision, a_handle, 6);
@@ -83,10 +115,101 @@ namespace Pool
 						Balance(*g_footsteps, a_handle, 8);
 					}
 				}
-				return func(a_handle);
+				const bool result = func(a_handle);
+				for (const auto kind : { Kind::kCollision, Kind::kFootstep }) {
+					if (InPool(PoolOf(kind), a_handle)) {
+						if (result && !g_cut) {
+							g_stats[static_cast<int>(kind)].freeSlot.fetch_add(1, std::memory_order_relaxed);
+						}
+					}
+				}
+				return result;
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
+
+		bool AllBusy(const RE::BSTArray<Entry>* a_pool)
+		{
+			for (auto& entry : *a_pool) {
+				if (!entry.sound.IsValid()) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		struct Pick
+		{
+			static bool thunk(void* a_pool, void* a_sound, void* a_position, void* a_follow)
+			{
+				int  kind = -1;
+				bool full = false;
+				if (g_collision && a_pool == g_collision) {
+					kind = 0;
+				} else if (g_footsteps && a_pool == g_footsteps) {
+					kind = 1;
+				}
+				if (kind >= 0) {
+					const auto* pool = PoolOf(static_cast<Kind>(kind));
+					full = !pool->empty() && AllBusy(pool);
+				}
+				g_started = false;
+				g_cut = false;
+				const bool result = func(a_pool, a_sound, a_position, a_follow);
+				if (kind >= 0 && !g_started && full) {
+					auto& stats = g_stats[kind];
+					stats.dropped.fetch_add(1, std::memory_order_relaxed);
+					stats.droppedTick.store(GetTickCount64(), std::memory_order_relaxed);
+				}
+				return result;
+			}
+			static inline REL::Relocation<decltype(thunk)> func;
+		};
+
+		std::uintptr_t FunctionStart(std::uintptr_t a_address)
+		{
+			DWORD64 imageBase = 0;
+			auto*   entry = RtlLookupFunctionEntry(a_address, &imageBase, nullptr);
+			while (entry) {
+				const auto* info = reinterpret_cast<const std::uint8_t*>(imageBase + entry->UnwindData);
+				if (!((info[0] >> 3) & UNW_FLAG_CHAININFO)) {
+					return static_cast<std::uintptr_t>(imageBase + entry->BeginAddress);
+				}
+				const auto codes = static_cast<std::size_t>(info[2]);
+				entry = reinterpret_cast<PRUNTIME_FUNCTION>(const_cast<std::uint8_t*>(info + 4 + 2 * ((codes + 1) & ~std::size_t{ 1 })));
+			}
+			return 0;
+		}
+
+		void InstallPick(std::uintptr_t a_inside)
+		{
+			constexpr std::array<std::uint8_t, 8> kStart{ 0x48, 0x89, 0x6C, 0x24, 0x20, 0x41, 0x54, 0x41 };
+			const auto start = FunctionStart(a_inside);
+			if (!start || std::memcmp(reinterpret_cast<const void*>(start), kStart.data(), kStart.size()) != 0) {
+				logger::error("Pool slot picker not found; no \"didn't play\" count");
+				return;
+			}
+			const auto  text = REL::Module::get().segment(REL::Segment::textx);
+			const auto* begin = reinterpret_cast<const std::uint8_t*>(text.address());
+			std::vector<std::uintptr_t> calls;
+			for (std::size_t i = 0; i + 5 <= text.size(); ++i) {
+				if (begin[i] != 0xE8) {
+					continue;
+				}
+				std::int32_t rel;
+				std::memcpy(&rel, begin + i + 1, 4);
+				if (reinterpret_cast<std::uintptr_t>(begin + i) + 5 + rel == start) {
+					calls.push_back(reinterpret_cast<std::uintptr_t>(begin + i));
+				}
+			}
+			if (calls.size() != 2) {
+				logger::error("Pool slot picker called {} times (2 expected); no \"didn't play\" count", calls.size());
+				return;
+			}
+			Pick::func = SKSE::GetTrampoline().write_call<5>(calls[0], Pick::thunk);
+			SKSE::GetTrampoline().write_call<5>(calls[1], Pick::thunk);
+			logger::info("Pool slot picker hooked (\"didn't play\" count)");
+		}
 
 		void InstallVolume()
 		{
@@ -98,6 +221,7 @@ namespace Pool
 			}
 			Start::func = SKSE::GetTrampoline().write_call<5>(found[0] + 18, Start::thunk);
 			logger::info("Volume compensation {}", Settings::GetSingleton().compensate ? "on" : "off");
+			InstallPick(found[0] + 18);
 		}
 
 		void InstallFade()
@@ -117,13 +241,13 @@ namespace Pool
 				return;
 			}
 			Replace::func = SKSE::GetTrampoline().write_call<5>(sites[0], Replace::thunk);
-			logger::info("Replaced sounds fade out over {} ms", Settings::GetSingleton().fadeMs);
+			logger::info("Replaced sounds fade out over {} ms", Settings::GetSingleton().fadeMs.load());
 		}
 	}
 
 	void Install()
 	{
-		SKSE::AllocTrampoline(28);
+		SKSE::AllocTrampoline(56);
 		InstallFade();
 		InstallVolume();
 
@@ -166,5 +290,24 @@ namespace Pool
 		grow(footsteps, Settings::GetSingleton().footstepSlots);
 		logger::info("Footstep sound slots: {} -> {}", footBefore, footsteps.size());
 		g_footsteps = &footsteps;
+	}
+
+	Snapshot Read(Kind a_kind)
+	{
+		Snapshot    snapshot;
+		const auto* pool = PoolOf(a_kind);
+		const auto& stats = g_stats[static_cast<int>(a_kind)];
+		if (pool) {
+			snapshot.size = (std::min)(pool->size(), static_cast<std::uint32_t>(snapshot.busy.size()));
+			for (std::uint32_t i = 0; i < snapshot.size; ++i) {
+				snapshot.busy[i] = (*pool)[i].sound.IsValid();
+				snapshot.cutTick[i] = stats.cutTick[i].load(std::memory_order_relaxed);
+			}
+		}
+		snapshot.freeSlot = stats.freeSlot.load(std::memory_order_relaxed);
+		snapshot.cut = stats.cut.load(std::memory_order_relaxed);
+		snapshot.dropped = stats.dropped.load(std::memory_order_relaxed);
+		snapshot.droppedTick = stats.droppedTick.load(std::memory_order_relaxed);
+		return snapshot;
 	}
 }

@@ -2,5 +2,23 @@
 
 namespace Pool
 {
-	void Install();
+	enum class Kind
+	{
+		kCollision,
+		kFootstep
+	};
+
+	struct Snapshot
+	{
+		std::uint32_t                size{ 0 };
+		std::array<bool, 64>         busy{};
+		std::array<std::uint64_t, 64> cutTick{};
+		std::uint64_t                freeSlot{ 0 };
+		std::uint64_t                cut{ 0 };
+		std::uint64_t                dropped{ 0 };
+		std::uint64_t                droppedTick{ 0 };
+	};
+
+	void     Install();
+	Snapshot Read(Kind a_kind);
 }

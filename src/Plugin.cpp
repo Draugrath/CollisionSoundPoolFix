@@ -2,6 +2,7 @@
 #include "Version.h"
 #include "Settings.h"
 #include "Pool.h"
+#include "Menu.h"
 
 #include <spdlog/sinks/basic_file_sink.h>
 
@@ -36,6 +37,13 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 
 	Settings::GetSingleton().Load();
 	Pool::Install();
+	Menu::Register();
+
+	SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message* a_message) {
+		if (a_message->type == SKSE::MessagingInterface::kDataLoaded) {
+			Settings::GetSingleton().ApplyGameSettings();
+		}
+	});
 
 	return true;
 }
