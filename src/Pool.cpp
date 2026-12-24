@@ -30,8 +30,11 @@ namespace Pool
 			return found;
 		}
 
+		constexpr std::uint32_t kReserved = 64;
+
 		RE::BSTArray<Entry>* g_collision{ nullptr };
 		RE::BSTArray<Entry>* g_footsteps{ nullptr };
+		std::mutex           g_resize;
 
 		struct Stats
 		{
@@ -61,6 +64,20 @@ namespace Pool
 			return at >= a_pool->data() && at < a_pool->data() + a_pool->size();
 		}
 
+		bool Removed(const RE::BSTArray<Entry>* a_pool, const RE::BSSoundHandle* a_handle)
+		{
+			if (!a_pool || !a_pool->data()) {
+				return false;
+			}
+			const auto* at = reinterpret_cast<const Entry*>(a_handle);
+			return at >= a_pool->data() + a_pool->size() && at < a_pool->data() + kReserved;
+		}
+
+		std::uint32_t& SizeOf(RE::BSTArray<Entry>& a_pool)
+		{
+			return *reinterpret_cast<std::uint32_t*>(reinterpret_cast<std::byte*>(&a_pool) + 0x10);
+		}
+
 		struct Replace
 		{
 			static bool thunk(RE::BSSoundHandle* a_handle)
@@ -77,14 +94,22 @@ namespace Pool
 						}
 					}
 				}
-				const auto ms = Settings::GetSingleton().fadeMs.load();
-				if (ms == 0) {
+				if (!Settings::GetSingleton().fade) {
 					return func(a_handle);
 				}
-				return a_handle->FadeOutAndRelease(static_cast<std::uint16_t>(ms));
+				return a_handle->FadeOutAndRelease(100);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
+
+		void Release(RE::BSSoundHandle* a_handle)
+		{
+			if (Replace::func.address()) {
+				Replace::func(a_handle);
+			} else {
+				a_handle->Stop();
+			}
+		}
 
 		void Balance(RE::BSTArray<Entry>& a_pool, RE::BSSoundHandle* a_self, std::uint32_t a_game)
 		{
@@ -108,6 +133,10 @@ namespace Pool
 			static bool thunk(RE::BSSoundHandle* a_handle)
 			{
 				g_started = true;
+				if (Removed(g_collision, a_handle) || Removed(g_footsteps, a_handle)) {
+					Release(a_handle);
+					return false;
+				}
 				if (Settings::GetSingleton().compensate) {
 					if (InPool(g_collision, a_handle)) {
 						Balance(*g_collision, a_handle, 6);
@@ -241,7 +270,7 @@ namespace Pool
 				return;
 			}
 			Replace::func = SKSE::GetTrampoline().write_call<5>(sites[0], Replace::thunk);
-			logger::info("Replaced sounds fade out over {} ms", Settings::GetSingleton().fadeMs.load());
+			logger::info("Replaced sounds fade out: {}", Settings::GetSingleton().fade ? "on" : "off");
 		}
 	}
 
@@ -277,9 +306,10 @@ namespace Pool
 
 		auto& entries = *reinterpret_cast<RE::BSTArray<Entry>*>(collision);
 		const auto before = entries.size();
-		grow(entries, Settings::GetSingleton().slots);
-		logger::info("Collision sound slots: {} -> {}", before, entries.size());
+		grow(entries, kReserved);
 		g_collision = &entries;
+		SetSlots(Kind::kCollision, Settings::GetSingleton().slots);
+		logger::info("Collision sound slots: {} -> {} ({} reserved)", before, entries.size(), kReserved);
 
 		auto& footsteps = *reinterpret_cast<RE::BSTArray<Entry>*>(collision - sizeof(RE::BSTArray<Entry>));
 		if (footsteps.size() != 8 || footsteps.capacity() < 8 || footsteps.data() == nullptr) {
@@ -287,9 +317,37 @@ namespace Pool
 			return;
 		}
 		const auto footBefore = footsteps.size();
-		grow(footsteps, Settings::GetSingleton().footstepSlots);
-		logger::info("Footstep sound slots: {} -> {}", footBefore, footsteps.size());
+		grow(footsteps, kReserved);
 		g_footsteps = &footsteps;
+		SetSlots(Kind::kFootstep, Settings::GetSingleton().footstepSlots);
+		logger::info("Footstep sound slots: {} -> {} ({} reserved)", footBefore, footsteps.size(), kReserved);
+	}
+
+	void SetSlots(Kind a_kind, std::uint32_t a_slots)
+	{
+		auto* pool = PoolOf(a_kind);
+		if (!pool || pool->capacity() < kReserved) {
+			return;
+		}
+		std::scoped_lock lock(g_resize);
+		const auto       target = std::clamp(a_slots, a_kind == Kind::kCollision ? 6u : 8u, kReserved);
+		auto&            size = SizeOf(*pool);
+		const auto       before = std::atomic_ref(size).load();
+		if (target == before) {
+			return;
+		}
+		std::atomic_ref(size).store(target);
+		const bool fade = Settings::GetSingleton().fade;
+		for (auto i = target; i < before; ++i) {
+			auto& sound = pool->data()[i].sound;
+			if (sound.IsValid()) {
+				if (!fade) {
+					Release(&sound);
+				} else {
+					sound.FadeOutAndRelease(100);
+				}
+			}
+		}
 	}
 
 	Snapshot Read(Kind a_kind)

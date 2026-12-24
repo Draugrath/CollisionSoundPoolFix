@@ -20,5 +20,6 @@ namespace Pool
 	};
 
 	void     Install();
+	void     SetSlots(Kind a_kind, std::uint32_t a_slots);
 	Snapshot Read(Kind a_kind);
 }

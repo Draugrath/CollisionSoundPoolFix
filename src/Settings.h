@@ -28,8 +28,8 @@ public:
 				slots = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 6, 64));
 			} else if (key == "iFootstepSlots") {
 				footstepSlots = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 8, 64));
-			} else if (key == "iFadeOutMs") {
-				fadeMs = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 0, 200));
+			} else if (key == "bFadeOut") {
+				fade = std::atoi(value.c_str()) != 0;
 			} else if (key == "bVolumeCompensation") {
 				compensate = std::atoi(value.c_str()) != 0;
 			} else if (key == "bOverlay") {
@@ -42,7 +42,7 @@ public:
 				heavyThreshold = std::clamp(static_cast<float>(std::atof(value.c_str())), 0.0f, 1000.0f);
 			}
 		}
-		logger::info("Settings: {} collision sound slots, {} footstep sound slots, {} ms fade out, volume compensation {}", slots, footstepSlots, fadeMs.load(), compensate ? "on" : "off");
+		logger::info("Settings: {} collision sound slots, {} footstep sound slots, fade out {}, volume compensation {}", slots.load(), footstepSlots.load(), fade ? "on" : "off", compensate ? "on" : "off");
 		logger::info("Settings: slot overlay {}", overlay ? "on" : "off");
 		logger::info("Settings: iCollisionSoundTimeDelta {} ms, fMinSoundVel {}, fCollisionSoundHeavyThreshold {}", timeDelta, minSoundVel, heavyThreshold);
 	}
@@ -101,9 +101,9 @@ public:
 			std::ifstream file(kPath, std::ios::binary);
 			text.assign(std::istreambuf_iterator<char>(file), {});
 		}
-		Set(text, "iSlots", std::format("{}", slots));
-		Set(text, "iFootstepSlots", std::format("{}", footstepSlots));
-		Set(text, "iFadeOutMs", std::format("{}", fadeMs.load()));
+		Set(text, "iSlots", std::format("{}", slots.load()));
+		Set(text, "iFootstepSlots", std::format("{}", footstepSlots.load()));
+		Set(text, "bFadeOut", fade ? "1" : "0");
 		Set(text, "bVolumeCompensation", compensate ? "1" : "0");
 		Set(text, "bOverlay", overlay ? "1" : "0");
 		Set(text, "iCollisionSoundTimeDelta", std::format("{}", timeDelta));
@@ -113,16 +113,16 @@ public:
 		file.write(text.data(), static_cast<std::streamsize>(text.size()));
 		file.close();
 		if (file) {
-			logger::info("Settings saved: {} collision slots, {} footstep slots, {} ms fade out, compensation {}, iCollisionSoundTimeDelta {}, fMinSoundVel {}, fCollisionSoundHeavyThreshold {}", slots, footstepSlots,
-				fadeMs.load(), compensate ? "on" : "off", timeDelta, minSoundVel, heavyThreshold);
+			logger::info("Settings saved: {} collision slots, {} footstep slots, fade out {}, compensation {}, iCollisionSoundTimeDelta {}, fMinSoundVel {}, fCollisionSoundHeavyThreshold {}", slots.load(), footstepSlots.load(),
+				fade ? "on" : "off", compensate ? "on" : "off", timeDelta, minSoundVel, heavyThreshold);
 		} else {
 			logger::error("Settings not saved: {} could not be written", kPath);
 		}
 	}
 
-	std::uint32_t slots{ 24 };
-	std::uint32_t footstepSlots{ 24 };
-	std::atomic<std::uint32_t> fadeMs{ 30 };
+	std::atomic<std::uint32_t> slots{ 24 };
+	std::atomic<std::uint32_t> footstepSlots{ 24 };
+	std::atomic<bool>          fade{ false };
 	std::atomic<bool>          compensate{ true };
 	std::atomic<bool>          overlay{ false };
 	std::int32_t  timeDelta{ 150 };

@@ -7,6 +7,7 @@
 
 #include <deque>
 
+
 namespace Menu
 {
 	namespace
@@ -32,34 +33,54 @@ namespace Menu
 		{
 			ui::SeparatorText("Live settings");
 
-			int fade = static_cast<int>(a_settings.fadeMs.load());
-			if (ui::SliderInt("Fade out (ms)", &fade, 0, 200, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
-				a_settings.fadeMs = static_cast<std::uint32_t>(fade);
+			int slots = static_cast<int>(a_settings.slots.load());
+			if (ui::SliderInt("Collision sound slots", &slots, 6, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
+				a_settings.slots = static_cast<std::uint32_t>(slots);
+				Pool::SetSlots(Pool::Kind::kCollision, a_settings.slots);
 			}
 			if (Edited()) {
 				a_settings.Save();
 			}
-			Tooltip("A sound cut short to make room fades out over this many ms instead of stopping at once. Vanilla: 0.");
+			Tooltip("Controls how many collision sounds (objects hitting other objects or surfaces) can play simultaneously. If all slots are occupied, a new collision may cut off an older sound or be skipped entirely.\n\nVanilla default: 6.");
+
+			int footsteps = static_cast<int>(a_settings.footstepSlots.load());
+			if (ui::SliderInt("Footstep sound slots", &footsteps, 8, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
+				a_settings.footstepSlots = static_cast<std::uint32_t>(footsteps);
+				Pool::SetSlots(Pool::Kind::kFootstep, a_settings.footstepSlots);
+			}
+			if (Edited()) {
+				a_settings.Save();
+			}
+			Tooltip("Controls how many footstep sounds from NPCs, creatures, and your horse can play at the same time. When all slots are occupied, new footsteps may cut off older ones or be skipped.\n\nVanilla default: 8.");
+
+			bool fade = a_settings.fade;
+			if (ui::Checkbox("Fade out", &fade)) {
+				a_settings.fade = fade;
+				a_settings.Save();
+			}
+			Tooltip("Replaces the engine's immediate stop with a fade-out when a sound is cut short to make room for a new one. The engine clamps fade-out time to a minimum of 100 ms and lowers the volume in steps on each audio thread update (about every 33 ms in vanilla), so the fade lasts about 100 to 130 ms.\n\nVanilla default: off.");
 
 			bool compensate = a_settings.compensate;
 			if (ui::Checkbox("Volume compensation", &compensate)) {
 				a_settings.compensate = compensate;
 				a_settings.Save();
 			}
-			Tooltip("When more sounds play at once than vanilla allows (6 / 8), all of them are turned down so their combined loudness stays about as loud as vanilla.");
+			Tooltip("Automatically lowers the volume of simultaneous sounds when more are playing than the vanilla limits (6 collision sounds / 8 footsteps). This helps keep the overall volume balanced and prevents busy scenes from becoming excessively loud.");
 
 			bool overlay = a_settings.overlay;
 			if (ui::Checkbox("Slot overlay", &overlay)) {
 				a_settings.overlay = overlay;
 				a_settings.Save();
 			}
-			Tooltip("Shows the collision and footstep slots on screen, read live from the game: blue = playing, grey = free, red = cut short by a new sound. Counts over the last 5 seconds: free slot, cut short, didn't play.");
+			Tooltip("Displays the collision and footstep sound slots on screen live, read directly from the game's sound handle pools in memory.\n\n- Blue: Slot currently playing a sound.\n- Grey: Slot is available.\n- Red: Sound was cut short to make room for another.\n\nUnder each row, \"Last 5 s\" counts the sounds from the last 5 seconds:\n- Got a slot: Sounds that found a free slot.\n- Cut short: Sounds that cut an older sound short.\n- Didn't play: Sounds skipped because all slots were in use.");
 		}
 
 		void RenderHits(Settings& a_settings)
 		{
 			ui::SeparatorText("Hit sounds");
-			ui::TextDisabled("Vanilla settings for collision sounds, not footsteps. They act before the sound slots: a hit they silence never takes a slot.");
+			ui::PushTextWrapPos(0.0f);
+			ui::TextDisabled("These settings control the game's vanilla collision sound behavior only. They are applied before the collision sound handle pool, meaning hits silenced by these settings never take up a slot in it.");
+			ui::PopTextWrapPos();
 
 			if (ui::SliderFloat("Softest hit", &a_settings.minSoundVel, 0.0f, 1000.0f, "%.0f", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.ApplyMinSoundVel();
@@ -67,7 +88,7 @@ namespace Menu
 			if (Edited()) {
 				a_settings.Save();
 			}
-			Tooltip("fMinSoundVel. How fast an object must hit something to make any sound. Slower hits are silent. 60 is about 0.86 m/s, like dropping something from 4 cm. Lower = softer touches make sound too. A soft hit plays just as loud as a hard one, so very low values fill busy scenes with full-volume taps. Vanilla: 60.");
+			Tooltip("fMinSoundVel\n\nSets the minimum impact speed required for an object to produce a sound. Impacts below this threshold are silent.\n\nA value of 60 is approximately 0.86 m/s, equivalent to dropping an object from around 4 cm.\n\nLower values make even gentle contacts audible. Keep in mind that soft impacts play at the same volume as harder ones, so setting this too low can fill busy scenes with loud, repetitive tapping sounds.\n\nVanilla default: 60.");
 
 			if (ui::SliderInt("Repeat gap (ms)", &a_settings.timeDelta, 0, 1000, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.ApplyTimeDelta();
@@ -75,7 +96,7 @@ namespace Menu
 			if (Edited()) {
 				a_settings.Save();
 			}
-			Tooltip("iCollisionSoundTimeDelta. After two materials hit each other (for example wood on stone), that same pair stays silent for this long. This stops a rattling or rolling object from repeating its sound every frame. Lower = more hits heard. 0 = no gap, so a rattling or bouncing object repeats its sound many times in quick succession. Vanilla: 150.");
+			Tooltip("iCollisionSoundTimeDelta\n\nSets how long the same pair of materials must wait before producing another collision sound.\n\nFor example, when a wooden object hits stone, that same material pair will remain silent for the specified duration. This helps prevent rolling, rattling, or bouncing objects from producing sounds every frame.\n\nLower values allow more frequent collision sounds. Setting this to 0 removes the delay entirely, allowing repeated impacts to produce sounds in rapid succession.\n\nVanilla default: 150.");
 
 			if (ui::SliderFloat("Heavy hit from", &a_settings.heavyThreshold, 0.0f, 1000.0f, "%.0f", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.ApplyHeavyThreshold();
@@ -83,32 +104,7 @@ namespace Menu
 			if (Edited()) {
 				a_settings.Save();
 			}
-			Tooltip("fCollisionSoundHeavyThreshold. Hits faster than this play the heavy hit sound; slower hits play the normal hit sound. 160 is about 2.3 m/s, like dropping something from 27 cm. It only picks which sound plays, not how loud it is. Vanilla: 160.");
-		}
-
-		void RenderRestart(Settings& a_settings)
-		{
-			ui::SeparatorText("Applies after restart");
-
-			int slots = static_cast<int>(a_settings.slots);
-			if (ui::SliderInt("Collision sound slots", &slots, 6, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
-				a_settings.slots = static_cast<std::uint32_t>(slots);
-			}
-			if (Edited()) {
-				a_settings.Save();
-			}
-			Tooltip("Collision sounds (objects hitting things) that can play at once. Vanilla: 6. Takes effect the next time you start the game.");
-
-			int footsteps = static_cast<int>(a_settings.footstepSlots);
-			if (ui::SliderInt("Footstep sound slots", &footsteps, 8, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
-				a_settings.footstepSlots = static_cast<std::uint32_t>(footsteps);
-			}
-			if (Edited()) {
-				a_settings.Save();
-			}
-			Tooltip("Footsteps of NPCs, creatures and your mount that can play at once. Vanilla: 8. Takes effect the next time you start the game.");
-
-			ui::TextDisabled("In use now: %u collision, %u footstep.", Pool::Read(Pool::Kind::kCollision).size, Pool::Read(Pool::Kind::kFootstep).size);
+			Tooltip("fCollisionSoundHeavyThreshold\n\nSets the impact speed at which the game switches from the normal collision sound to the heavy impact sound.\n\nImpacts faster than this threshold use the heavy sound, while slower impacts use the normal sound.\n\nA value of 160 is approximately 2.3 m/s, equivalent to dropping an object from around 27 cm.\n\nThis setting only determines which sound is played; it does not affect its volume.\n\nVanilla default: 160.");
 		}
 
 		constexpr ui::ImU32 kBlue = IM_COL32(110, 165, 225, 210);
@@ -171,10 +167,11 @@ namespace Menu
 			}
 			const std::uint32_t lines = (std::max)(1u, (a_pool.size + kPerLine - 1) / kPerLine);
 			const bool dropping = a_pool.droppedTick && a_now - a_pool.droppedTick < kDropFlashMs;
-			const std::tuple<ui::ImU32, const char*, std::uint64_t, bool> counts[] = { { kBlue, "Free slot", a_pool.freeSlot, false }, { kRed, "Cut short", a_pool.cut, false },
+			const std::tuple<ui::ImU32, const char*, std::uint64_t, bool> counts[] = { { kBlue, "Got a slot", a_pool.freeSlot, false }, { kRed, "Cut short", a_pool.cut, false },
 				{ kAmber, "Didn't play", a_pool.dropped, dropping } };
 			const float radius = a_style.box * 0.32f;
 			const float countsY = boxY + (lines - 1) * step + a_style.box + (a_style.size - a_style.box) * 0.5f + a_style.size * 0.15f;
+			Text(a_list, a_style, a_x, countsY, kLabel, "Last 5 s");
 			float       x = a_countsX;
 			for (const auto& [colour, label, count, lit] : counts) {
 				ui::ImDrawListManager::AddCircleFilled(a_list, { x + radius, countsY + a_style.size * 0.5f }, radius, colour, 12);
@@ -240,7 +237,7 @@ namespace Menu
 			const auto* view = ui::GetMainViewport();
 			const float left = view->Pos.x + style.size * 0.8f;
 			const float top = view->Pos.y + style.size * 0.8f;
-			const float slotsX = left + (std::max)(Width(style, "Collision"), Width(style, "Footsteps")) + style.size * 0.8f;
+			const float slotsX = left + (std::max)({ Width(style, "Collision"), Width(style, "Footsteps"), Width(style, "Last 5 s") }) + style.size * 0.8f;
 			const float countsX = slotsX;
 			const float next = DrawRow(list, style, left, top, slotsX, countsX, "Collision", collision, now);
 			DrawRow(list, style, left, next + style.size * 0.45f, slotsX, countsX, "Footsteps", footsteps, now);
@@ -251,7 +248,6 @@ namespace Menu
 			auto& settings = Settings::GetSingleton();
 			RenderLive(settings);
 			RenderHits(settings);
-			RenderRestart(settings);
 		}
 	}
 
