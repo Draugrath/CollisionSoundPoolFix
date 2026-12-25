@@ -9,7 +9,7 @@ namespace Condition
 {
 	namespace
 	{
-		constexpr auto kInterval = std::chrono::milliseconds(250);
+		constexpr auto kInterval = std::chrono::milliseconds(150);
 
 		std::atomic<bool> g_queued{ false };
 

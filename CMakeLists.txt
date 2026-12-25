@@ -135,10 +135,12 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.txt" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix-THIRD_PARTY_NOTICES.txt"
     VERBATIM)
 
+set(SPLF_LITE_VERSION "1.2.0" CACHE INTERNAL "")
+
 add_commonlibsse_plugin(SoundPoolLimitFixLite
     NAME "SoundPoolLimitFixLite"
     AUTHOR "${PLUGIN_AUTHOR}"
-    VERSION ${PROJECT_VERSION}
+    VERSION ${SPLF_LITE_VERSION}
     USE_ADDRESS_LIBRARY
     SOURCES "${CMAKE_SOURCE_DIR}/src/Lite.cpp" "${CMAKE_SOURCE_DIR}/include/PCH.h")
 

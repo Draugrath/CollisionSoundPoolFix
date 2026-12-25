@@ -279,7 +279,13 @@ if not exist "!PACKAGE_FILE!" (
 echo [SPLF] Package: !PACKAGE_FILE!
 
 set "LITE_DIR=dist\SoundPoolLimitFixLite"
-set "LITE_FILE=dist\SoundPoolLimitFixLite-!PROJECT_VERSION!.zip"
+set "LITE_VERSION="
+for /f "tokens=2 delims==" %%v in ('findstr /B /C:"SPLF_LITE_VERSION:" "%BUILD_DIR%\CMakeCache.txt" 2^>nul') do if not defined LITE_VERSION set "LITE_VERSION=%%v"
+if not defined LITE_VERSION (
+    echo [ERROR] Unable to read SPLF_LITE_VERSION from %BUILD_DIR%\CMakeCache.txt.
+    exit /b 1
+)
+set "LITE_FILE=dist\SoundPoolLimitFixLite-!LITE_VERSION!.zip"
 if not exist "!LITE_DIR!\SKSE\Plugins\SoundPoolLimitFixLite.dll" (
     echo [ERROR] Lite staging DLL not found:
     echo          !LITE_DIR!\SKSE\Plugins\SoundPoolLimitFixLite.dll
