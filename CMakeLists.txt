@@ -134,26 +134,3 @@ add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/EXCEPTIONS.md" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix-EXCEPTIONS.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.txt" "${SPLF_DIST_PLUGIN_DIR}/SoundPoolLimitFix-THIRD_PARTY_NOTICES.txt"
     VERBATIM)
-
-set(SPLF_LITE_VERSION "1.2.0" CACHE INTERNAL "")
-
-add_commonlibsse_plugin(SoundPoolLimitFixLite
-    NAME "SoundPoolLimitFixLite"
-    AUTHOR "${PLUGIN_AUTHOR}"
-    VERSION ${SPLF_LITE_VERSION}
-    USE_ADDRESS_LIBRARY
-    SOURCES "${CMAKE_SOURCE_DIR}/src/Lite.cpp" "${CMAKE_SOURCE_DIR}/include/PCH.h")
-
-target_include_directories(SoundPoolLimitFixLite PRIVATE "${CMAKE_SOURCE_DIR}/include")
-target_precompile_headers(SoundPoolLimitFixLite PRIVATE include/PCH.h)
-target_link_libraries(SoundPoolLimitFixLite PRIVATE spdlog::spdlog fmt::fmt)
-
-set(SPLF_LITE_DIST_PLUGIN_DIR "${CMAKE_SOURCE_DIR}/dist/SoundPoolLimitFixLite/SKSE/Plugins")
-add_custom_command(TARGET SoundPoolLimitFixLite POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${SPLF_LITE_DIST_PLUGIN_DIR}"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:SoundPoolLimitFixLite>" "${SPLF_LITE_DIST_PLUGIN_DIR}/$<TARGET_FILE_NAME:SoundPoolLimitFixLite>"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/packed-lite/SKSE/Plugins/SoundPoolLimitFixLite.ini" "${SPLF_LITE_DIST_PLUGIN_DIR}/SoundPoolLimitFixLite.ini"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/LICENSE" "${SPLF_LITE_DIST_PLUGIN_DIR}/SoundPoolLimitFixLite-LICENSE.txt"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/EXCEPTIONS.md" "${SPLF_LITE_DIST_PLUGIN_DIR}/SoundPoolLimitFixLite-EXCEPTIONS.txt"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/THIRD_PARTY_NOTICES.txt" "${SPLF_LITE_DIST_PLUGIN_DIR}/SoundPoolLimitFixLite-THIRD_PARTY_NOTICES.txt"
-    VERBATIM)
