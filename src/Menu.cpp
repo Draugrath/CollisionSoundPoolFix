@@ -2,6 +2,7 @@
 #include "Menu.h"
 #include "Settings.h"
 #include "Pool.h"
+#include "Condition.h"
 
 #include "SKSEMenuFramework.h"
 
@@ -29,6 +30,64 @@ namespace Menu
 			return ui::IsItemDeactivatedAfterEdit();
 		}
 
+		struct StepLayout
+		{
+			float numberX;
+			float buttonX;
+			float columnWidth;
+			float square;
+		};
+
+		StepLayout MakeStepLayout()
+		{
+			const float em = ui::GetFontSize();
+			StepLayout  layout{};
+			layout.square = ui::GetFrameHeight();
+			float nameWidth = 0.0f;
+			for (const auto* name : Settings::kConditionNames) {
+				nameWidth = (std::max)(nameWidth, ui::CalcTextSize(name).x);
+			}
+			layout.numberX = nameWidth + em;
+			layout.buttonX = layout.numberX + ui::CalcTextSize("64").x + 0.5f * em;
+			layout.columnWidth = layout.buttonX + 2.0f * layout.square + 3.0f * em;
+			return layout;
+		}
+
+		void StepRow(Settings& a_settings, const StepLayout& a_layout, std::uint32_t a_column, const char* a_name, const char* a_help, std::atomic<std::uint32_t>& a_value, std::uint32_t a_min)
+		{
+			const float x = a_column * a_layout.columnWidth;
+			if (a_column) {
+				ui::SameLine(x);
+			}
+			ui::PushID(&a_value);
+			ui::AlignTextToFramePadding();
+			ui::TextUnformatted(a_name);
+			Tooltip(a_help);
+			const auto value = a_value.load();
+			ui::SameLine(x + a_layout.numberX);
+			ui::Text("%u", value);
+			ui::SameLine(x + a_layout.buttonX);
+			ui::PushButtonRepeat(true);
+			ui::PushStyleColor(ui::ImGuiCol_Button, *ui::GetStyleColorVec4(ui::ImGuiCol_SliderGrab));
+			ui::PushStyleColor(ui::ImGuiCol_ButtonHovered, *ui::GetStyleColorVec4(ui::ImGuiCol_SliderGrabActive));
+			ui::PushStyleColor(ui::ImGuiCol_ButtonActive, *ui::GetStyleColorVec4(ui::ImGuiCol_SliderGrabActive));
+			const bool up = ui::Button("+", ui::ImVec2(a_layout.square, a_layout.square));
+			bool       released = ui::IsItemDeactivated();
+			ui::PopStyleColor(3);
+			ui::SameLine();
+			const bool down = ui::Button("-", ui::ImVec2(a_layout.square, a_layout.square));
+			released = ui::IsItemDeactivated() || released;
+			ui::PopButtonRepeat();
+			if (up || down) {
+				a_value = std::clamp(value + (up ? 1u : 0u) - (down ? 1u : 0u), a_min, 64u);
+				Condition::Apply();
+			}
+			if (released) {
+				a_settings.Save();
+			}
+			ui::PopID();
+		}
+
 		void RenderLive(Settings& a_settings)
 		{
 			ui::SeparatorText("Live settings");
@@ -40,10 +99,23 @@ namespace Menu
 			}
 			Tooltip("Displays the collision and footstep sound slots on screen live, read directly from the game's sound handle pools in memory.\n\n- Blue: Slot currently playing a sound.\n- Grey: Slot is available.\n- Red: Sound was cut short to make room for another.\n\nUnder each row, \"Last 5 s\" counts the sounds from the last 5 seconds:\n- Got a slot: Sounds that found a free slot.\n- Cut short: Sounds that cut an older sound short.\n- Didn't play: Sounds skipped because all slots were in use.");
 
+			int mode = a_settings.perCondition ? 1 : 0;
+			const bool global = ui::RadioButton("Global slots", &mode, 0);
+			Tooltip("Uses the two slot counts below everywhere.");
+			ui::SameLine();
+			const bool perCondition = ui::RadioButton("Per condition slots", &mode, 1);
+			Tooltip("Uses the slot counts of the player's current condition: Combat, Mount, Interior or Exterior. When several apply, Combat wins over Mount, and Mount wins over Interior or Exterior. The game is checked every 250 ms.");
+			if (global || perCondition) {
+				a_settings.perCondition = mode == 1;
+				Condition::Apply();
+				a_settings.Save();
+			}
+
+			ui::BeginDisabled(a_settings.perCondition);
 			int slots = static_cast<int>(a_settings.slots.load());
 			if (ui::SliderInt("Collision sound slots", &slots, 6, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.slots = static_cast<std::uint32_t>(slots);
-				Pool::SetSlots(Pool::Kind::kCollision, a_settings.slots);
+				Condition::Apply();
 			}
 			if (Edited()) {
 				a_settings.Save();
@@ -53,12 +125,35 @@ namespace Menu
 			int footsteps = static_cast<int>(a_settings.footstepSlots.load());
 			if (ui::SliderInt("Footstep sound slots", &footsteps, 8, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.footstepSlots = static_cast<std::uint32_t>(footsteps);
-				Pool::SetSlots(Pool::Kind::kFootstep, a_settings.footstepSlots);
+				Condition::Apply();
 			}
 			if (Edited()) {
 				a_settings.Save();
 			}
 			Tooltip("Controls how many footstep sounds from NPCs, creatures, and your horse can play at the same time. When all slots are occupied, new footsteps may cut off older ones or be skipped.\n\nVanilla default: 8.");
+			ui::EndDisabled();
+
+			ui::BeginDisabled(!a_settings.perCondition);
+			const auto layout = MakeStepLayout();
+			constexpr std::array<const char*, 4> kWhen{
+				"while the player is in combat",
+				"while the player is riding, outside combat",
+				"inside buildings, caves and dungeons, outside combat and not riding",
+				"outdoors, outside combat and not riding"
+			};
+			const auto rows = [&](const char* a_title, const char* a_pool, std::array<std::atomic<std::uint32_t>, 4>& a_values, std::uint32_t a_min, std::uint32_t a_vanilla) {
+				ui::SeparatorText(a_title);
+				for (std::uint32_t row = 0; row < 2; ++row) {
+					for (std::uint32_t column = 0; column < 2; ++column) {
+						const auto i = row + column * 2;
+						const auto help = std::format("{} sound slots {}.\n\nVanilla default: {}.", a_pool, kWhen[i], a_vanilla);
+						StepRow(a_settings, layout, column, Settings::kConditionNames[i], help.c_str(), a_values[i], a_min);
+					}
+				}
+			};
+			rows("Per condition collision slots", "Collision", a_settings.conditionSlots, 6, 6);
+			rows("Per condition footstep slots", "Footstep", a_settings.conditionFootstepSlots, 8, 8);
+			ui::EndDisabled();
 		}
 
 		void RenderHits(Settings& a_settings)

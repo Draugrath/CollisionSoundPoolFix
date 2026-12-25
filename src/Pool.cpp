@@ -281,7 +281,7 @@ namespace Pool
 		const auto before = entries.size();
 		grow(entries, kReserved);
 		g_collision = &entries;
-		SetSlots(Kind::kCollision, Settings::GetSingleton().slots);
+		SetSlots(Kind::kCollision, Settings::GetSingleton().CollisionTarget());
 		logger::info("Collision sound slots: {} -> {} ({} reserved)", before, entries.size(), kReserved);
 
 		auto& footsteps = *reinterpret_cast<RE::BSTArray<Entry>*>(collision - sizeof(RE::BSTArray<Entry>));
@@ -292,7 +292,7 @@ namespace Pool
 		const auto footBefore = footsteps.size();
 		grow(footsteps, kReserved);
 		g_footsteps = &footsteps;
-		SetSlots(Kind::kFootstep, Settings::GetSingleton().footstepSlots);
+		SetSlots(Kind::kFootstep, Settings::GetSingleton().FootstepTarget());
 		logger::info("Footstep sound slots: {} -> {} ({} reserved)", footBefore, footsteps.size(), kReserved);
 	}
 

@@ -13,6 +13,9 @@ public:
 
 	static constexpr const char* kPath = "Data/SKSE/Plugins/SoundPoolLimitFix.ini";
 
+	static constexpr std::uint32_t kCombat = 0, kMount = 1, kInterior = 2, kExterior = 3, kConditions = 4;
+	static constexpr std::array<const char*, 4> kConditionNames{ "Combat", "Mount", "Interior", "Exterior" };
+
 	void Load()
 	{
 		std::ifstream file(kPath);
@@ -28,6 +31,8 @@ public:
 				slots = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 6, 64));
 			} else if (key == "iFootstepSlots") {
 				footstepSlots = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 8, 64));
+			} else if (key == "bPerCondition") {
+				perCondition = std::atoi(value.c_str()) != 0;
 			} else if (key == "bOverlay") {
 				overlay = std::atoi(value.c_str()) != 0;
 			} else if (key == "iCollisionSoundTimeDelta") {
@@ -36,9 +41,20 @@ public:
 				minSoundVel = std::clamp(static_cast<float>(std::atof(value.c_str())), 0.0f, 1000.0f);
 			} else if (key == "fCollisionSoundHeavyThreshold") {
 				heavyThreshold = std::clamp(static_cast<float>(std::atof(value.c_str())), 0.0f, 1000.0f);
+			} else {
+				for (std::uint32_t i = 0; i < kConditions; ++i) {
+					if (key == std::format("i{}Slots", kConditionNames[i])) {
+						conditionSlots[i] = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 6, 64));
+					} else if (key == std::format("i{}FootstepSlots", kConditionNames[i])) {
+						conditionFootstepSlots[i] = static_cast<std::uint32_t>(std::clamp(std::atoi(value.c_str()), 8, 64));
+					}
+				}
 			}
 		}
 		logger::info("Settings: {} collision sound slots, {} footstep sound slots", slots.load(), footstepSlots.load());
+		logger::info("Settings: per condition slots {} (collision Combat {}, Mount {}, Interior {}, Exterior {}; footsteps Combat {}, Mount {}, Interior {}, Exterior {})",
+			perCondition ? "on" : "off", conditionSlots[kCombat].load(), conditionSlots[kMount].load(), conditionSlots[kInterior].load(), conditionSlots[kExterior].load(),
+			conditionFootstepSlots[kCombat].load(), conditionFootstepSlots[kMount].load(), conditionFootstepSlots[kInterior].load(), conditionFootstepSlots[kExterior].load());
 		logger::info("Settings: slot overlay {}", overlay ? "on" : "off");
 		logger::info("Settings: iCollisionSoundTimeDelta {} ms, fMinSoundVel {}, fCollisionSoundHeavyThreshold {}", timeDelta, minSoundVel, heavyThreshold);
 	}
@@ -99,6 +115,11 @@ public:
 		}
 		Set(text, "iSlots", std::format("{}", slots.load()));
 		Set(text, "iFootstepSlots", std::format("{}", footstepSlots.load()));
+		Set(text, "bPerCondition", perCondition ? "1" : "0");
+		for (std::uint32_t i = 0; i < kConditions; ++i) {
+			Set(text, std::format("i{}Slots", kConditionNames[i]), std::format("{}", conditionSlots[i].load()));
+			Set(text, std::format("i{}FootstepSlots", kConditionNames[i]), std::format("{}", conditionFootstepSlots[i].load()));
+		}
 		Set(text, "bOverlay", overlay ? "1" : "0");
 		Set(text, "iCollisionSoundTimeDelta", std::format("{}", timeDelta));
 		Set(text, "fMinSoundVel", std::format("{:g}", minSoundVel));
@@ -117,6 +138,13 @@ public:
 	std::atomic<std::uint32_t> slots{ 24 };
 	std::atomic<std::uint32_t> footstepSlots{ 24 };
 	std::atomic<bool>          overlay{ false };
+	std::atomic<bool>          perCondition{ false };
+	std::atomic<std::uint32_t> condition{ kExterior };
+	std::array<std::atomic<std::uint32_t>, 4> conditionSlots{ 24, 24, 24, 24 };
+	std::array<std::atomic<std::uint32_t>, 4> conditionFootstepSlots{ 24, 24, 24, 24 };
+
+	std::uint32_t CollisionTarget() const { return perCondition ? conditionSlots[condition].load() : slots.load(); }
+	std::uint32_t FootstepTarget() const { return perCondition ? conditionFootstepSlots[condition].load() : footstepSlots.load(); }
 	std::int32_t  timeDelta{ 150 };
 	float         minSoundVel{ 60.0f };
 	float         heavyThreshold{ 160.0f };
