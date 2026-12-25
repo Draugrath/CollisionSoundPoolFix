@@ -111,23 +111,6 @@ namespace Pool
 			}
 		}
 
-		void Balance(RE::BSTArray<Entry>& a_pool, RE::BSSoundHandle* a_self, std::uint32_t a_game)
-		{
-			std::uint32_t busy = 1;
-			for (auto& entry : a_pool) {
-				if (&entry.sound != a_self && entry.sound.IsValid()) {
-					++busy;
-				}
-			}
-			const float volume = busy > a_game ? std::sqrt(static_cast<float>(a_game) / static_cast<float>(busy)) : 1.0f;
-			for (auto& entry : a_pool) {
-				if (&entry.sound != a_self && entry.sound.IsValid()) {
-					entry.sound.SetVolume(volume);
-				}
-			}
-			a_self->SetVolume(volume);
-		}
-
 		struct Start
 		{
 			static bool thunk(RE::BSSoundHandle* a_handle)
@@ -136,13 +119,6 @@ namespace Pool
 				if (Removed(g_collision, a_handle) || Removed(g_footsteps, a_handle)) {
 					Release(a_handle);
 					return false;
-				}
-				if (Settings::GetSingleton().compensate) {
-					if (InPool(g_collision, a_handle)) {
-						Balance(*g_collision, a_handle, 6);
-					} else if (InPool(g_footsteps, a_handle)) {
-						Balance(*g_footsteps, a_handle, 8);
-					}
 				}
 				const bool result = func(a_handle);
 				for (const auto kind : { Kind::kCollision, Kind::kFootstep }) {
@@ -240,16 +216,16 @@ namespace Pool
 			logger::info("Pool slot picker hooked (\"didn't play\" count)");
 		}
 
-		void InstallVolume()
+		void InstallStart()
 		{
 			constexpr std::array<int, 20> kPattern{ 0xF3, 0x0F, 0x10, 0x55, 0x04, 0xF3, 0x0F, 0x10, 0x4D, 0x00, 0xE8, -1, -1, -1, -1, 0x48, 0x8B, 0xCF, 0xE8, -1 };
 			const auto found = Find(kPattern);
 			if (found.size() != 1) {
-				logger::error("Pool sound start found {} times (1 expected); no volume compensation", found.size());
+				logger::error("Pool sound start found {} times (1 expected); no live slot shrinking or slot counts", found.size());
 				return;
 			}
 			Start::func = SKSE::GetTrampoline().write_call<5>(found[0] + 18, Start::thunk);
-			logger::info("Volume compensation {}", Settings::GetSingleton().compensate ? "on" : "off");
+			logger::info("Pool sound start hooked");
 			InstallPick(found[0] + 18);
 		}
 
@@ -278,7 +254,7 @@ namespace Pool
 	{
 		SKSE::AllocTrampoline(56);
 		InstallFade();
-		InstallVolume();
+		InstallStart();
 
 		constexpr std::array<int, 24> kAE{ 0x48, 0x8D, 0x05, -1, -1, -1, -1, 0xC6, 0x44, 0x24, 0x4A, 0x01, 0x48, 0x89, 0x44, 0x24, 0x50, 0xF3, 0x0F, 0x7F, 0x44, 0x24, 0x30, 0xE8 };
 		constexpr std::array<int, 30> kSE{ 0x48, 0x8D, 0x05, -1, -1, -1, -1, 0x48, 0xC7, 0x44, 0x24, 0x40, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x57, 0xC0, 0x48, 0x89, 0x44, 0x24, 0x50, 0xF3, 0x0F, 0x7F, 0x44, 0x24, 0x30 };

@@ -33,6 +33,20 @@ namespace Menu
 		{
 			ui::SeparatorText("Live settings");
 
+			bool fade = a_settings.fade;
+			if (ui::Checkbox("Fade out", &fade)) {
+				a_settings.fade = fade;
+				a_settings.Save();
+			}
+			Tooltip("Replaces the engine's immediate stop with a fade-out when a sound is cut short to make room for a new one. The engine clamps fade-out time to a minimum of 100 ms and lowers the volume in steps on each audio thread update (about every 33 ms in vanilla), so the fade lasts about 100 to 130 ms. It can't be shorter than 100 ms.\n\nVanilla default: off.");
+
+			bool overlay = a_settings.overlay;
+			if (ui::Checkbox("Slot overlay", &overlay)) {
+				a_settings.overlay = overlay;
+				a_settings.Save();
+			}
+			Tooltip("Displays the collision and footstep sound slots on screen live, read directly from the game's sound handle pools in memory.\n\n- Blue: Slot currently playing a sound.\n- Grey: Slot is available.\n- Red: Sound was cut short to make room for another.\n\nUnder each row, \"Last 5 s\" counts the sounds from the last 5 seconds:\n- Got a slot: Sounds that found a free slot.\n- Cut short: Sounds that cut an older sound short.\n- Didn't play: Sounds skipped because all slots were in use.");
+
 			int slots = static_cast<int>(a_settings.slots.load());
 			if (ui::SliderInt("Collision sound slots", &slots, 6, 64, "%d", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.slots = static_cast<std::uint32_t>(slots);
@@ -52,35 +66,12 @@ namespace Menu
 				a_settings.Save();
 			}
 			Tooltip("Controls how many footstep sounds from NPCs, creatures, and your horse can play at the same time. When all slots are occupied, new footsteps may cut off older ones or be skipped.\n\nVanilla default: 8.");
-
-			bool fade = a_settings.fade;
-			if (ui::Checkbox("Fade out", &fade)) {
-				a_settings.fade = fade;
-				a_settings.Save();
-			}
-			Tooltip("Replaces the engine's immediate stop with a fade-out when a sound is cut short to make room for a new one. The engine clamps fade-out time to a minimum of 100 ms and lowers the volume in steps on each audio thread update (about every 33 ms in vanilla), so the fade lasts about 100 to 130 ms.\n\nVanilla default: off.");
-
-			bool compensate = a_settings.compensate;
-			if (ui::Checkbox("Volume compensation", &compensate)) {
-				a_settings.compensate = compensate;
-				a_settings.Save();
-			}
-			Tooltip("Automatically lowers the volume of simultaneous sounds when more are playing than the vanilla limits (6 collision sounds / 8 footsteps). This helps keep the overall volume balanced and prevents busy scenes from becoming excessively loud.");
-
-			bool overlay = a_settings.overlay;
-			if (ui::Checkbox("Slot overlay", &overlay)) {
-				a_settings.overlay = overlay;
-				a_settings.Save();
-			}
-			Tooltip("Displays the collision and footstep sound slots on screen live, read directly from the game's sound handle pools in memory.\n\n- Blue: Slot currently playing a sound.\n- Grey: Slot is available.\n- Red: Sound was cut short to make room for another.\n\nUnder each row, \"Last 5 s\" counts the sounds from the last 5 seconds:\n- Got a slot: Sounds that found a free slot.\n- Cut short: Sounds that cut an older sound short.\n- Didn't play: Sounds skipped because all slots were in use.");
 		}
 
 		void RenderHits(Settings& a_settings)
 		{
-			ui::SeparatorText("Hit sounds");
-			ui::PushTextWrapPos(0.0f);
-			ui::TextDisabled("These settings control the game's vanilla collision sound behavior only. They are applied before the collision sound handle pool, meaning hits silenced by these settings never take up a slot in it.");
-			ui::PopTextWrapPos();
+			ui::SeparatorText("Vanilla INI settings");
+			Tooltip("Vanilla INI settings control the game's built-in collision sound behavior and are applied before the collision sound handle pool. Hits muted by these settings never reach the pool or consume a slot. Lowering Softest hit or Repeat gap allows additional hits through, and each one uses a slot.");
 
 			if (ui::SliderFloat("Softest hit", &a_settings.minSoundVel, 0.0f, 1000.0f, "%.0f", ui::ImGuiSliderFlags_AlwaysClamp)) {
 				a_settings.ApplyMinSoundVel();
