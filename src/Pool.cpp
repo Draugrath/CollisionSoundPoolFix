@@ -94,10 +94,7 @@ namespace Pool
 						}
 					}
 				}
-				if (!Settings::GetSingleton().fade) {
-					return func(a_handle);
-				}
-				return a_handle->FadeOutAndRelease(100);
+				return func(a_handle);
 			}
 			static inline REL::Relocation<decltype(thunk)> func;
 		};
@@ -229,7 +226,7 @@ namespace Pool
 			InstallPick(found[0] + 18);
 		}
 
-		void InstallFade()
+		void InstallReplace()
 		{
 			constexpr std::array<int, 17> kAE{ 0x48, 0x8B, 0xCF, 0xF3, 0x44, 0x0F, 0x11, 0x47, 0x18, 0x8B, 0xC0, 0x48, 0x89, 0x47, 0x10, 0xE8, -1 };
 			constexpr std::array<int, 16> kSE{ 0x48, 0x8B, 0xCF, 0xF3, 0x0F, 0x11, 0x77, 0x18, 0x8B, 0xC0, 0x48, 0x89, 0x47, 0x10, 0xE8, -1 };
@@ -242,18 +239,18 @@ namespace Pool
 				sites.push_back(at + kSE.size() - 2);
 			}
 			if (sites.size() != 1) {
-				logger::error("Replaced sound stop found {} times (1 expected); no fade", sites.size());
+				logger::error("Replaced sound stop found {} times (1 expected); no cut short count", sites.size());
 				return;
 			}
 			Replace::func = SKSE::GetTrampoline().write_call<5>(sites[0], Replace::thunk);
-			logger::info("Replaced sounds fade out: {}", Settings::GetSingleton().fade ? "on" : "off");
+			logger::info("Replaced sound stop hooked");
 		}
 	}
 
 	void Install()
 	{
 		SKSE::AllocTrampoline(56);
-		InstallFade();
+		InstallReplace();
 		InstallStart();
 
 		constexpr std::array<int, 24> kAE{ 0x48, 0x8D, 0x05, -1, -1, -1, -1, 0xC6, 0x44, 0x24, 0x4A, 0x01, 0x48, 0x89, 0x44, 0x24, 0x50, 0xF3, 0x0F, 0x7F, 0x44, 0x24, 0x30, 0xE8 };
@@ -313,15 +310,10 @@ namespace Pool
 			return;
 		}
 		std::atomic_ref(size).store(target);
-		const bool fade = Settings::GetSingleton().fade;
 		for (auto i = target; i < before; ++i) {
 			auto& sound = pool->data()[i].sound;
 			if (sound.IsValid()) {
-				if (!fade) {
-					Release(&sound);
-				} else {
-					sound.FadeOutAndRelease(100);
-				}
+				Release(&sound);
 			}
 		}
 	}

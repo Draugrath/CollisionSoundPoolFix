@@ -33,13 +33,6 @@ namespace Menu
 		{
 			ui::SeparatorText("Live settings");
 
-			bool fade = a_settings.fade;
-			if (ui::Checkbox("Fade out", &fade)) {
-				a_settings.fade = fade;
-				a_settings.Save();
-			}
-			Tooltip("Replaces the engine's immediate stop with a fade-out when a sound is cut short to make room for a new one. The engine clamps fade-out time to a minimum of 100 ms and lowers the volume in steps on each audio thread update (about every 33 ms in vanilla), so the fade lasts about 100 to 130 ms. It can't be shorter than 100 ms.\n\nVanilla default: off.");
-
 			bool overlay = a_settings.overlay;
 			if (ui::Checkbox("Slot overlay", &overlay)) {
 				a_settings.overlay = overlay;
