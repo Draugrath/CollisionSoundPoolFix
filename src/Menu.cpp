@@ -104,7 +104,7 @@ namespace Menu
 			Tooltip("Uses the two slot counts below everywhere.");
 			ui::SameLine();
 			const bool perCondition = ui::RadioButton("Per condition slots", &mode, 1);
-			Tooltip("Uses the slot counts of the player's current condition: Combat, Mount, Interior or Exterior. When several apply, Combat wins over Mount, and Mount wins over Interior or Exterior. The game is checked every 250 ms.");
+			Tooltip("Uses the slot counts of the player's current condition: Combat, Mount, Interior or Exterior. When several apply, Combat wins over Mount, and Mount wins over Interior or Exterior.");
 			if (global || perCondition) {
 				a_settings.perCondition = mode == 1;
 				Condition::Apply();
