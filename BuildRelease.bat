@@ -278,6 +278,23 @@ if not exist "!PACKAGE_FILE!" (
 
 echo [SPLF] Package: !PACKAGE_FILE!
 
+set "LITE_DIR=dist\SoundPoolLimitFixLite"
+set "LITE_FILE=dist\SoundPoolLimitFixLite-!PROJECT_VERSION!.zip"
+if not exist "!LITE_DIR!\SKSE\Plugins\SoundPoolLimitFixLite.dll" (
+    echo [ERROR] Lite staging DLL not found:
+    echo          !LITE_DIR!\SKSE\Plugins\SoundPoolLimitFixLite.dll
+    exit /b 1
+)
+if exist "!LITE_FILE!" del /q "!LITE_FILE!"
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem; $root = (Resolve-Path -LiteralPath '!LITE_DIR!').Path; $out = Join-Path (Get-Location).Path '!LITE_FILE!'; $zip = [System.IO.Compression.ZipFile]::Open($out, 'Create'); try { Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object { $name = $_.FullName.Substring($root.Length).TrimStart('\').Replace('\', '/'); [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $name, 'Optimal') } } finally { $zip.Dispose() }"
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Lite ZIP package creation failed.
+    exit /b 1
+)
+echo [SPLF] Package: !LITE_FILE!
+
 echo.
 echo [SPLF] DONE.
 pause
